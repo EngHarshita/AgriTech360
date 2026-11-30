@@ -536,4 +536,86 @@ test('Scenario 25: Admin audit logs endpoint returns audit records', async () =>
   assert.ok(Array.isArray(json.data) || Array.isArray(json.logs));
 });
 
+test('Scenario 26: Arbitrary credentials are rejected with HTTP 503 when MongoDB is disconnected', async () => {
+  const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'arbitrary.hacker.admin@evil.com',
+      password: 'WrongPassword123!'
+    })
+  });
+  assert.equal(res.status, 503, 'Offline normal login must return HTTP 503 when DB is unavailable');
+  const json = (await res.json()) as any;
+  assert.equal(json.success, false);
+  assert.equal(json.token, undefined);
+});
+
+test('Scenario 27: Arbitrary email with demo password is rejected when MongoDB is disconnected', async () => {
+  const prevDemo = config.auth.enableDemoAuth;
+  config.auth.enableDemoAuth = true;
+  try {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'unverified.admin@evil.com',
+        password: 'demo'
+      })
+    });
+    assert.equal(res.status, 503, 'Non-predefined email with demo password must NOT be logged in');
+    const json = (await res.json()) as any;
+    assert.equal(json.success, false);
+    assert.equal(json.token, undefined);
+  } finally {
+    config.auth.enableDemoAuth = prevDemo;
+  }
+});
+
+test('Scenario 28: Predefined Farmer and Admin demo accounts succeed only when enableDemoAuth is true and env !== production', async () => {
+  const prevDemo = config.auth.enableDemoAuth;
+  config.auth.enableDemoAuth = true;
+  try {
+    const farmerRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'rajesh.sharma@agritech.in', password: 'demo' })
+    });
+    assert.equal(farmerRes.status, 200);
+    const farmerJson = (await farmerRes.json()) as any;
+    assert.equal(farmerJson.user.role, 'farmer');
+
+    const adminRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@agritech360.internal', password: 'demo' })
+    });
+    assert.equal(adminRes.status, 200);
+    const adminJson = (await adminRes.json()) as any;
+    assert.equal(adminJson.user.role, 'admin');
+  } finally {
+    config.auth.enableDemoAuth = prevDemo;
+  }
+});
+
+test('Scenario 29: Demo authentication is strictly disabled in production', async () => {
+  const prevEnv = config.env;
+  const prevDemo = config.auth.enableDemoAuth;
+  (config as any).env = 'production';
+  config.auth.enableDemoAuth = true;
+  try {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@agritech360.internal', password: 'demo' })
+    });
+    assert.equal(res.status, 503, 'Demo auth must be disabled when NODE_ENV=production');
+    const json = (await res.json()) as any;
+    assert.equal(json.token, undefined);
+  } finally {
+    (config as any).env = prevEnv;
+    config.auth.enableDemoAuth = prevDemo;
+  }
+});
+
 

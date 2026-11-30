@@ -30,9 +30,8 @@ export const AdminLoginPage: React.FC = () => {
         const target = from && from.startsWith('/admin') ? from : '/admin/dashboard';
         navigate(target, { replace: true });
       } else {
-        // If a farmer or buyer visits /admin/login while logged in, redirect them to unauthorized or their own panel
-        const dest = user.role === 'buyer' ? '/client/dashboard' : '/farmer/dashboard';
-        navigate(dest, { replace: true });
+        // If a non-admin visits /admin/login while logged in, redirect them to their own panel
+        navigate('/dashboard', { replace: true });
       }
     }
   }, [isAuthenticated, user, navigate, location]);
@@ -169,13 +168,7 @@ export const AdminLoginPage: React.FC = () => {
           </Button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-700/60 text-center space-y-2">
-          <p className="text-[11px] text-slate-400 font-medium">
-            Looking for Farmer Portal?{' '}
-            <a href="/login" className="text-emerald-400 font-bold hover:underline">
-              Go to Farmer Portal & Demo
-            </a>
-          </p>
+        <div className="mt-6 pt-4 border-t border-slate-700/60 text-center">
           <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-500 font-medium">
             <Server className="w-3 h-3 text-slate-500" aria-hidden="true" />
             All administrative access attempts are securely recorded in the immutable audit log

@@ -170,7 +170,7 @@ In previous versions, entering different soil values in the UI always recommende
 ### 2. Installation
 ```powershell
 # Clone the repository
-git clone https://github.com/EnDivyanshiGupta/agritech360.git
+git clone https://github.com/EngHarshita/AgriTech360.git
 cd AgriTech360
 
 # Install frontend dependencies
@@ -200,25 +200,51 @@ This automatically launches all three services simultaneously via `concurrently`
 
 ---
 
-## 🧪 Automated Testing
+## 🛡️ Separated Farmer & Admin Panels and RBAC
 
-AgriTech360 includes end-to-end regression test suites covering both the Node.js API and the Python ML service.
+AgriTech360 separates farmer operations and platform administration into two independent role-based interfaces:
 
-Run all tests in one command:
+- **Farmer / User Panel** (`UserLayout`, `/login`, `/register`):
+  - Routes: `/dashboard`, `/crops`, `/weather`, `/mandi-prices`, `/schemes`, `/farm-management`, `/profile`.
+  - Features: AI crop recommendation, weather intelligence, APMC mandi prices, government schemes, field parcel management, and alerts.
+- **Admin Panel** (`AdminLayout`, `/admin/login`):
+  - Routes: `/admin/dashboard`, `/admin/users`, `/admin/crops`, `/admin/mandi`, `/admin/schemes`, `/admin/alerts`, `/admin/analytics`.
+  - Features: Farmer/user registry and suspend/restore controls, crop/mandi/scheme oversight, alerts, system health, and audit logs.
+- **Role-Based Access Control**:
+  - Frontend `ProtectedRoute` strictly isolates `farmer` and `admin` routes (unauthorized access redirects to `/unauthorized`).
+  - Backend `adminRoutes.ts` enforces `authenticateJWT` + `authorizeRoles('admin')` on all `/api/v1/admin/*` endpoints (returning HTTP 401/403 for unauthenticated or non-admin callers).
+  - Public registration (`/api/v1/auth/register`) cannot create `admin` accounts.
+
+See [docs/PANEL_SEPARATION_AND_AUTH.md](./docs/PANEL_SEPARATION_AND_AUTH.md) for full details.
+
+---
+
+## 🧪 Automated Testing & Verified Results
+
+Latest verified test results in this repository:
+- **Frontend Build** (`npm run build`): Passed (`tsc -b` + `vite build`)
+- **Frontend Lint** (`npm run lint` / `oxlint`): Passed with `0` errors
+- **Backend Build** (`npm --prefix server run build`): Passed (`tsc`)
+- **Backend Automated Tests** (`npm --prefix server run test`): **42 / 42 passed** (auth, RBAC 401/403, offline HTTP 503 rejection, production demo-auth disablement, validation, mandi, schemes, admin endpoints)
+- **ML Service Tests** (`npm run test:ml`): **6 / 6 passed** (model loading, 22 crop classes, inference bounds)
+- **Browser E2E Verification (Playwright Chromium)**: **44 / 44 UI checks passed** and **6 / 6 authentication security checks passed** with `0` console/page errors.
+
+Run all automated suites:
 ```powershell
 npm test
 ```
 
 Or run individual test suites:
 ```powershell
-# Run backend API tests (health, auth, crops, weather, alerts)
+# Run backend API & RBAC tests
 npm run test:server
 
-# Run Python ML service tests (model loading, inference, parameter bounds)
+# Run Python ML service tests
 npm run test:ml
 
-# Verify TypeScript type safety
-npm --prefix server run typecheck
+# Verify TypeScript builds & lint
+npm run lint
+npm --prefix server run build
 npm run build
 ```
 
@@ -244,29 +270,35 @@ docker compose --profile local-db up --build
 
 ---
 
-## 🗄 Database Configuration & Atlas IP Whitelist
+## 🗄 Database Status & Development-Only Demo Mode
 
-The backend connects to MongoDB Atlas using the URI configured in `server/.env`.
+> **Current Limitation (Deferred MongoDB Atlas Integration)**: MongoDB Atlas is currently deferred due to network/IP allowlist restrictions in the active development environment (`GET /api/v1/health` reports `status: "degraded"`, `database.status: "disconnected"`). While MongoDB is disconnected, AgriTech360 runs using **development/in-memory fallback datasets** with **no database persistence** across restarts.
 
-### If You Encounter IP Whitelist Restrictions:
-1. Log into your [MongoDB Atlas Dashboard](https://cloud.mongodb.com/).
-2. In the left navigation, click **Network Access**.
-3. Click **Add IP Address**.
-4. Choose **Allow Access from Anywhere (`0.0.0.0/0`)** for development, or add your current IP address.
-5. Click **Confirm**.
+### Secure Offline Authentication & Demo Credentials
+- **Normal login** rejects arbitrary credentials with **HTTP 503** when MongoDB is disconnected (and **HTTP 401** for invalid passwords when MongoDB is connected).
+- **Demo login** is enabled **only** in non-production environments when `ENABLE_DEMO_AUTH=true` is set in `server/.env`, and only for exact predefined accounts:
+  - **Farmer Demo (`/login`)**: `rajesh.sharma@agritech360.in` (or `rajesh.sharma@agritech.in`) / password: `demo`
+  - **Admin Demo (`/admin/login`)**: `admin@agritech360.internal` / password: `demo`
+- In `NODE_ENV=production`, demo authentication is strictly disabled.
 
-### Running Database Seed Scripts:
-Once your IP address is whitelisted in Atlas, run:
+### Connecting MongoDB Atlas Later
+1. Log into [MongoDB Atlas](https://cloud.mongodb.com/), go to **Network Access → Add IP Address**, and allowlist your IP.
+2. Configure `MONGODB_URI` in `server/.env` (never commit `.env`).
+3. Run seed scripts once connected:
 ```powershell
 npm --prefix server run seed:mandi
 npm --prefix server run seed:schemes
 ```
-> **Note**: Even if MongoDB Atlas is temporarily unreachable, AgriTech360 automatically operates in **Resilient Degraded Mode** with zero crashes, serving cached or fallback data.
+
+### Future Improvements
+- Restore MongoDB Atlas connectivity for full persistent storage of users, farm parcels, and audit logs.
+- Add admin CRUD forms for creating/updating mandi prices and government schemes directly from the Admin Panel.
 
 ---
 
 ## 📚 Platform Documentation
 
+- 🛡️ [Role-Based Panel Separation, Auth & Database Mode](./docs/PANEL_SEPARATION_AND_AUTH.md)
 - 🧠 [Machine Learning Model, Dataset & 99.55% Evaluation Deep-Dive](./docs/ML_MODEL_AND_DATASET.md)
 - 🎓 [Complete Beginner-Friendly Viva Q&A & Examiner Defense Guide](./docs/VIVA_QUESTIONS_AND_ANSWERS.md)
 - 📐 [System Architecture Documentation & Decoupled Data Flows](./docs/ARCHITECTURE.md)

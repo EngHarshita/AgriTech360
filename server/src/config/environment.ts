@@ -42,5 +42,9 @@ export const config: IEnvConfig = {
   mlService: {
     url: process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000',
     timeoutMs: parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '8000', 10)
+  },
+  auth: {
+    // Demo auth is strictly forbidden in production and must be explicitly enabled in dev/test
+    enableDemoAuth: nodeEnv !== 'production' && process.env.ENABLE_DEMO_AUTH === 'true'
   }
 };

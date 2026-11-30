@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Sprout, Shield, AlertCircle, ArrowRight, UserCheck, ShieldCheck } from 'lucide-react';
+import { Sprout, Shield, AlertCircle, ArrowRight, UserCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Button } from '../common/Button';
-import { mockCurrentUser, mockCurrentAdmin } from '../../data/mockData';
+import { mockCurrentUser } from '../../data/mockData';
 
 export const LoginPage: React.FC = () => {
   const { user, isAuthenticated, login } = useAuth();
@@ -21,22 +21,17 @@ export const LoginPage: React.FC = () => {
   useEffect(() => {
     if (isAuthenticated && user) {
       const from = (location.state as { from?: { pathname?: string } })?.from?.pathname;
-      const defaultDest = user.role === 'admin' 
-        ? '/admin/dashboard' 
-        : '/farmer/dashboard';
+      const defaultDest = user.role === 'admin'
+        ? '/admin/dashboard'
+        : '/dashboard';
 
       let targetDest = defaultDest;
       if (from && from !== '/login' && from !== '/unauthorized') {
-        const isFarmerPath = from.startsWith('/farmer');
         const isAdminPath = from.startsWith('/admin');
-
         if (user.role === 'admin') {
-          // Admin can access both admin and farmer paths
-          targetDest = isAdminPath || isFarmerPath ? from : defaultDest;
-        } else if (user.role === 'farmer' && !isFarmerPath) {
-          targetDest = defaultDest;
+          targetDest = isAdminPath ? from : defaultDest;
         } else {
-          targetDest = from;
+          targetDest = !isAdminPath ? from : defaultDest;
         }
       }
 
@@ -61,20 +56,12 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickDemo = async (role: 'farmer' | 'admin') => {
+  const handleFarmerDemo = async () => {
     setLoading(true);
     setError(null);
     try {
-      const demoEmail = role === 'admin'
-        ? mockCurrentAdmin.email
-        : mockCurrentUser.email;
-      await login(demoEmail, 'demo');
-      showToast(
-        role === 'admin'
-          ? 'Signed in as Devraj Chauhan (Admin Governance Panel)'
-          : 'Signed in as Rajesh Sharma (Farmer Panel)',
-        'success'
-      );
+      await login(mockCurrentUser.email, 'demo');
+      showToast('Signed in as Rajesh Sharma (Farmer Panel)', 'success');
     } catch (err: any) {
       setError(err?.message || 'Demo login failed');
     } finally {
@@ -97,9 +84,9 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <div className="mb-6">
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Sign In to Your Account</h2>
+          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Farmer Sign In</h2>
           <p className="text-xs text-slate-500 font-medium mt-1">
-            Access your Farmer Dashboard or Administrator Control Panel
+            Access your Farmer Dashboard, Crop Advisory AI, Weather &amp; Mandi Prices
           </p>
         </div>
 
@@ -110,47 +97,29 @@ export const LoginPage: React.FC = () => {
           </div>
         )}
 
-        {/* 1-Click Interactive Demo Access for Both Panels */}
-        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-[#F0F9F6] via-slate-50 to-rose-50 border border-slate-200/90 shadow-2xs space-y-2.5">
+        {/* 1-Click Farmer Demo Access */}
+        <div className="mb-6 p-4 rounded-2xl bg-[#F0F9F6] border border-emerald-200/80 shadow-2xs space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-              <span>⚡</span> 1-Click Interactive Demo
+              <span>⚡</span> 1-Click Farmer Demo
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#0B6B53]">
               Instant Access
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
-            Choose a panel to immediately explore with pre-loaded real-time agricultural data:
-          </p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('farmer')}
-              className="p-2.5 rounded-xl bg-white border border-emerald-300 text-left hover:border-[#0B6B53] hover:shadow-sm transition-all group cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 font-bold text-xs text-[#0B6B53]">
-                <UserCheck className="w-4 h-4 text-[#0B6B53] group-hover:scale-110 transition-transform" />
-                <span>Farmer Demo</span>
-              </div>
-              <p className="text-[10px] text-slate-500 mt-1 leading-tight">
-                Crop Advisory AI, Mandi Rates & Weather Radar
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('admin')}
-              className="p-2.5 rounded-xl bg-white border border-rose-300 text-left hover:border-rose-600 hover:shadow-sm transition-all group cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 font-bold text-xs text-rose-700">
-                <ShieldCheck className="w-4 h-4 text-rose-600 group-hover:scale-110 transition-transform" />
-                <span>Admin Demo</span>
-              </div>
-              <p className="text-[10px] text-slate-500 mt-1 leading-tight">
-                User Moderation, System Health & Audit Logs
-              </p>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleFarmerDemo}
+            className="w-full p-2.5 rounded-xl bg-white border border-emerald-300 text-left hover:border-[#0B6B53] hover:shadow-sm transition-all group cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5 font-bold text-xs text-[#0B6B53]">
+              <UserCheck className="w-4 h-4 text-[#0B6B53] group-hover:scale-110 transition-transform" />
+              <span>Sign In as Demo Farmer (Rajesh Sharma)</span>
+            </div>
+            <p className="text-[10px] text-slate-500 mt-1 leading-tight">
+              Explore Crop Advisory AI, Mandi Rates, Weather Radar &amp; Schemes
+            </p>
+          </button>
         </div>
 
         {/* Main Login Form */}
@@ -164,7 +133,7 @@ export const LoginPage: React.FC = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. kisan@agritech360.in or admin@agritech360.internal"
+              placeholder="e.g. kisan@agritech360.in"
               required
               className="w-full px-3.5 py-2.5 rounded-xl border border-black/[0.08] text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-[#0B6B53]/20 outline-none bg-white shadow-2xs transition-all"
             />
@@ -200,17 +169,11 @@ export const LoginPage: React.FC = () => {
           </Button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-black/[0.06] text-center space-y-2">
+        <div className="mt-6 pt-4 border-t border-black/[0.06] text-center">
           <p className="text-xs text-slate-500 font-medium">
             Don't have an account yet?{' '}
             <Link to="/register" className="text-[#0B6B53] font-bold hover:underline">
               Register as Farmer (किसान पंजीकरण)
-            </Link>
-          </p>
-          <p className="text-[11px] text-slate-400 font-medium">
-            Platform Operator?{' '}
-            <Link to="/admin/login" className="text-rose-600 font-bold hover:underline">
-              Admin Governance Portal
             </Link>
           </p>
         </div>

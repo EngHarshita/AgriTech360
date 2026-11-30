@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Sprout, 
   CloudSun, 
@@ -40,10 +41,31 @@ import { Skeleton } from '../common/Skeleton';
 import { EmptyState } from '../common/EmptyState';
 
 interface DashboardViewProps {
-  onNavigate: (module: string) => void;
+  onNavigate?: (module: string) => void;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
+const MODULE_ROUTES: Record<string, string> = {
+  dashboard: '/dashboard',
+  farms: '/farm-management',
+  'farm-management': '/farm-management',
+  'crop-recommendation': '/crops',
+  crops: '/crops',
+  weather: '/weather',
+  mandi: '/mandi-prices',
+  'mandi-prices': '/mandi-prices',
+  schemes: '/schemes',
+  profile: '/profile',
+};
+
+export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate: propOnNavigate }) => {
+  const navigate = useNavigate();
+  const onNavigate = (module: string) => {
+    if (propOnNavigate) {
+      propOnNavigate(module);
+      return;
+    }
+    navigate(MODULE_ROUTES[module] || '/dashboard');
+  };
   const { user } = useAuth();
   const { t, isHindi, formatNumberLocale } = useLanguage();
   const { currentSelectedLocation } = useAgri();

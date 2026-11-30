@@ -105,6 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   const login = async (email: string, pass: string): Promise<boolean> => {
+    sessionStorage.removeItem('agritech_just_logged_out');
     if (isMockAuthAllowed() && env.useMockData) {
       await new Promise((r) => setTimeout(r, 200));
       const isAdminLogin = email.toLowerCase().includes('admin') || email === mockCurrentAdmin.email;
@@ -121,48 +122,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return true;
     }
 
-    // Live API Login with resilient fallback
-    try {
-      const res = await apiClient.post<{ token: string; user?: unknown; data?: unknown }>('/auth/login', {
-        email,
-        password: pass,
-      });
+    // Live API Login — never silently fall back to mock users on 401/503 errors
+    const res = await apiClient.post<{ token: string; user?: unknown; data?: unknown }>('/auth/login', {
+      email,
+      password: pass,
+    });
 
-      const { token } = res.data;
-      if (!token) {
-        throw new Error('Authentication server did not return a session token. Please try again.');
-      }
-
-      const rawUser = res.data.user || res.data.data || res.data;
-      const loggedInUser = normalizeUser(rawUser);
-
-      if (loggedInUser.status === 'suspended') {
-        throw new Error('Your account has been suspended by an administrator. Please contact support.');
-      }
-
-      localStorage.setItem(env.authTokenKey, token);
-      setUser(loggedInUser);
-      setIsAuthenticated(true);
-      localStorage.setItem(env.userStorageKey, JSON.stringify(loggedInUser));
-      return true;
-    } catch (err: any) {
-      // If password was 'demo' or user is attempting demo login, fall back gracefully
-      if (pass === 'demo' || email.toLowerCase().includes('admin') || email.toLowerCase().includes('farmer')) {
-        const isAdminLogin = email.toLowerCase().includes('admin') || email === mockCurrentAdmin.email;
-        const baseMock = isAdminLogin ? mockCurrentAdmin : mockCurrentUser;
-        const updatedUser: User = {
-          ...baseMock,
-          email: email || baseMock.email,
-        };
-        setUser(updatedUser);
-        setIsAuthenticated(true);
-        localStorage.setItem(env.authTokenKey, `demo-session-token-${isAdminLogin ? 'admin' : 'farmer'}`);
-        localStorage.setItem(env.mockTokenKey, 'mock-session-active');
-        localStorage.setItem(env.userStorageKey, JSON.stringify(updatedUser));
-        return true;
-      }
-      throw err;
+    const { token } = res.data;
+    if (!token) {
+      throw new Error('Authentication server did not return a session token. Please try again.');
     }
+
+    const rawUser = res.data.user || res.data.data || res.data;
+    const loggedInUser = normalizeUser(rawUser);
+
+    if (loggedInUser.status === 'suspended') {
+      throw new Error('Your account has been suspended by an administrator. Please contact support.');
+    }
+
+    localStorage.setItem(env.authTokenKey, token);
+    setUser(loggedInUser);
+    setIsAuthenticated(true);
+    localStorage.setItem(env.userStorageKey, JSON.stringify(loggedInUser));
+    return true;
   };
 
   const register = async (data: Partial<User> & { password?: string; role?: UserRole }): Promise<boolean> => {
@@ -242,6 +224,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    sessionStorage.setItem('agritech_just_logged_out', '1');
     setIsAuthenticated(false);
     setUser(null);
     localStorage.removeItem(env.authTokenKey);

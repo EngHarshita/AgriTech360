@@ -126,31 +126,45 @@ export const register = async (dto: RegisterDto): Promise<AuthResult> => {
   };
 };
 
+const DEMO_ACCOUNTS: Record<string, ISafeUser> = {
+  [MOCK_ADMIN_USER.email]: MOCK_ADMIN_USER,
+  [MOCK_FARMER_USER.email]: MOCK_FARMER_USER,
+  'rajesh.sharma@agritech360.in': { ...MOCK_FARMER_USER, email: 'rajesh.sharma@agritech360.in' }
+};
+
 /**
  * Authenticate existing user credentials
  */
 export const login = async (dto: LoginDto): Promise<AuthResult> => {
   const normalizedEmail = dto.email.toLowerCase().trim();
-  const isDemoRequest = dto.password === 'demo';
-  const isDbConnected = mongoose.connection.readyState === 1;
 
-  // Fast path for 1-click interactive demo or when DB is offline
-  if (isDemoRequest || !isDbConnected) {
-    const isAdmin = normalizedEmail.includes('admin') || normalizedEmail === 'admin@agritech360.internal' || normalizedEmail === 'admin@agritech360.com';
-    const mockUser: ISafeUser = isAdmin
-      ? { ...MOCK_ADMIN_USER, email: normalizedEmail || MOCK_ADMIN_USER.email }
-      : { ...MOCK_FARMER_USER, email: normalizedEmail || MOCK_FARMER_USER.email };
+  // Explicit, development-only demo login for exact predefined demo accounts only
+  if (
+    config.env !== 'production' &&
+    config.auth.enableDemoAuth &&
+    dto.password === 'demo' &&
+    Object.prototype.hasOwnProperty.call(DEMO_ACCOUNTS, normalizedEmail)
+  ) {
+    const demoUser = DEMO_ACCOUNTS[normalizedEmail];
+    if (demoUser) {
+      const token = generateToken({
+        userId: demoUser.id,
+        email: demoUser.email,
+        role: demoUser.role
+      });
 
-    const token = generateToken({
-      userId: mockUser.id,
-      email: mockUser.email,
-      role: mockUser.role
-    });
+      return {
+        token,
+        user: demoUser
+      };
+    }
+  }
 
-    return {
-      token,
-      user: mockUser
-    };
+  // Normal authentication requires an active database connection
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable(
+      'Authentication service is temporarily unavailable because the database is disconnected'
+    );
   }
 
   try {
@@ -184,15 +198,9 @@ export const login = async (dto: LoginDto): Promise<AuthResult> => {
     };
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    // Resilient fallback if MongoDB threw a selection or network error
-    const isAdmin = normalizedEmail.includes('admin');
-    const fallbackUser = isAdmin ? MOCK_ADMIN_USER : MOCK_FARMER_USER;
-    const token = generateToken({
-      userId: fallbackUser.id,
-      email: fallbackUser.email,
-      role: fallbackUser.role
-    });
-    return { token, user: fallbackUser };
+    throw ApiError.serviceUnavailable(
+      'Authentication service is temporarily unavailable because the database could not be reached'
+    );
   }
 };
 
