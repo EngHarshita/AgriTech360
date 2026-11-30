@@ -287,7 +287,7 @@ export const SchemesView: React.FC = () => {
                         {scheme.targetBeneficiaries}
                       </p>
                       <ul className="mt-2 space-y-1 pl-1">
-                        {scheme.eligibilityCriteria.map((crit, idx) => (
+                        {(scheme.eligibilityCriteria || []).map((crit, idx) => (
                           <li key={idx} className="text-slate-600 flex items-start gap-1.5 text-xs">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600 mt-0.5 shrink-0" />
                             <span>{crit}</span>
@@ -303,7 +303,7 @@ export const SchemesView: React.FC = () => {
                         {isHindi ? 'कौन से दस्तावेज जरूरी हैं:' : 'Documents Needed:'}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
-                        {scheme.documentsRequired.map((doc, idx) => (
+                        {(scheme.documentsRequired || []).map((doc, idx) => (
                           <span
                             key={idx}
                             className="text-xs bg-white border border-amber-200 font-bold px-2.5 py-0.5 rounded-md text-slate-800 shadow-2xs"

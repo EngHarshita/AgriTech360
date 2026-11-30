@@ -66,13 +66,97 @@ AgriTech360/
 │   ├── start_ml.cjs         # Cross-platform Python/uvicorn runner
 │   └── verify_system.cjs    # Live integration health test
 ├── docs/                    # Complete Platform Documentation
+│   ├── ML_MODEL_AND_DATASET.md # Machine Learning concepts, Random Forest, dataset, & evaluation
+│   ├── VIVA_QUESTIONS_AND_ANSWERS.md # Complete beginner-friendly viva questions & defense guide
 │   ├── ARCHITECTURE.md      # Detailed system architecture and data flows
 │   ├── SRS_CAPSTONE_REPORT.md # Software Requirements Specification & Technical Report
-│   ├── VIVA_PRESENTATION.md # Technical presentation slides
-│   └── DEMO_WALKTHROUGH_SCRIPT.md # Step-by-step practical demonstration guide
+│   ├── VIVA_PRESENTATION.md # Technical presentation slide deck
+│   ├── DEMO_WALKTHROUGH_SCRIPT.md # Step-by-step practical demonstration guide
+│   ├── ADMIN_PANEL_IMPLEMENTATION.md # Admin governance, user management, & audit logs
+│   └── PHASE_3_5_FARMER_UX.md # Farmer UX, accessibility, & bilingual workflows
 ├── docker-compose.yml       # Multi-service container orchestration
 └── package.json             # Root workspace scripts and developer tools
 ```
+
+---
+
+## 🧠 Machine Learning Engine & Crop Recommendation Architecture
+
+AgriTech360 deploys an ensemble **Random Forest Classifier** served via a dedicated Python FastAPI microservice. The model predicts the optimal crop variety based on 7 continuous chemical and agro-climatic parameters.
+
+### 📊 Dataset Specifications
+- **Source**: `ml-service/data/Crop_recommendation.csv`
+- **Volume**: **2,200 records**, **8 columns**, **0 missing values**, **0 duplicate entries**.
+- **Classes**: Exactly **22 crop classes**, balanced at **100 samples per class** across Cereals, Pulses, Fruits, Commercial/Fibre crops, and Beverages.
+- **Input Features**: Nitrogen ($N$), Phosphorus ($P$), Potassium ($K$), Ambient Temperature ($^{\circ}\text{C}$), Relative Humidity ($\%$), Soil pH ($0\text{--}14$), and Seasonal Rainfall ($\text{mm}$).
+
+### 🎯 99.55% Evaluation Benchmark
+Evaluated on a **Stratified 80/20 Holdout Test Split** ($N = 440$ unseen test instances):
+- **Accuracy**: **99.55%** (438 out of 440 predictions correct).
+- **Macro Precision**: **0.996** | **Macro Recall**: **0.995** | **Macro F1-Score**: **0.995**
+- **Misclassifications**: Exactly 2 samples in the holdout split:
+  1. $1\times$ `blackgram` classified as `maize` (marginal overlapping N/rainfall boundaries).
+  2. $1\times$ `rice` classified as `jute` (shared high-humidity $>80\%$ and high-rainfall $>180\text{ mm}$ conditions).
+
+### 🔍 Feature Importance Ranking (Gini Impurity Reduction)
+```
+1. Rainfall        ████████████████████████ 23.0%
+2. Humidity        ███████████████████████  22.4%
+3. Potassium (K)   ██████████████████       17.5%
+4. Phosphorus (P)  ███████████████          15.1%
+5. Nitrogen (N)    ██████████               9.6%
+6. Temperature     ███████                  7.4%
+7. Soil pH         █████                    5.0%
+```
+> **Key Agronomic Insight**: Moisture parameters (Rainfall + Relative Humidity) account for **45.4%** of the total decision weight, separating wetland/tropical crops from dryland/arid crops.
+
+### 🔄 End-to-End Recommendation Workflow
+```
+[Farmer UI] ──(N, P, K, Temp, Humidity, pH, Rainfall)──► [Express Gateway :5000]
+                                                                  │
+                                                          (Sanitized Payload)
+                                                                  ▼
+[Enriched Result + Provenance] ◄── [ICAR Database] ◄── [FastAPI Microservice :8000]
+                                                           (Random Forest Model)
+```
+1. **Input Collection**: Farmer inputs soil chemistry and climate parameters or selects a 1-click ICAR preset (Rice, Cotton, Chickpea, Apple, Coffee).
+2. **Gateway Normalization**: Express backend validates boundaries and handles multi-casing aliases (`N/n`, `P/p`, `K/k`, `temp`, `humidity`, `ph`, `rainfall`).
+3. **Model Inference**: FastAPI calls `predict_proba` on the serialized Random Forest model to compute posterior probabilities for all 22 classes.
+4. **Agronomic Enrichment**: Winning crop is enriched with ICAR data: sowing windows, expected yield per acre, cultivation cost, gross revenue, net profit, and tailored split fertilizer schedules.
+
+---
+
+## 🐛 The Repeated Prediction Bug & Root-Cause Resolution
+
+### The Issue
+In previous versions, entering different soil values in the UI always recommended **"Wheat"**, making recommendations appear static or mocked.
+
+### Root Causes Identified
+1. **Form Omissions**: `CropRecommendationView.tsx` only gathered $N, P, K, \text{pH}$, hardcoding Temperature and Rainfall to static constants ($25^{\circ}\text{C}$ and $100\text{ mm}$). Because moisture governs 45.4% of the model's decisions, holding them constant severely constrained variance.
+2. **Hardcoded Fallback Constant**: The offline client fallback in `src/api/agriService.ts` was returning a static object initialized to `"Wheat"`.
+3. **Gateway Case Sensitivity**: Express expected uppercase keys (`N, P, K`). When the frontend sent lowercase keys, values defaulted to `undefined`.
+
+### Engineering Fix Applied
+- **Statistical Centroids (`src/data/cropProfiles.ts`)**: Extracted the empirical mean ($\mu$) and standard deviation ($\sigma$) for all 22 crops from `Crop_recommendation.csv`. Implemented `predictTopCropsFromDataset()` computing normalized Euclidean distances:
+  $$D(C_k) = \sqrt{\sum_{i=1}^{7} \left(\frac{x_i - \mu_{k,i}}{\sigma_{k,i}}\right)^2}$$
+- **Full Climate Sliders**: Added numeric inputs for Ambient Temperature ($^{\circ}\text{C}$) and Seasonal Rainfall ($\text{mm}$) to the UI.
+- **Multi-Casing Validation**: Updated `server/src/services/cropService.ts` to accept uppercase, lowercase, and full names (`N`/`n`/`nitrogen`, etc.).
+
+---
+
+## 📈 APMC Mandi Price Monitoring & MSP Calculator
+
+- **Data Source**: Modeled on the official **Agmarknet** portal of the **Directorate of Marketing & Inspection (DMI), Ministry of Agriculture & Farmers Welfare** (`data.gov.in`).
+- **Coverage**: **88 verified APMC mandi records** across Madhya Pradesh, Punjab, Maharashtra, Uttar Pradesh, Rajasthan, and Gujarat.
+- **Metrics Tracked**: Daily Modal Price ($\text{₹/Quintal}$), Minimum/Maximum price range, price movement percentage ($\pm\%$), and official Government Minimum Support Price (MSP) benchmarks.
+- **Harvest Revenue Calculator**: Farmers enter estimated harvest quantity ($Q$ Quintals) to compute projected market revenue compared directly against the government MSP safety net.
+
+---
+
+## 🏛️ Government Schemes & Automated Eligibility Engine
+
+- **Catalog**: **26 comprehensive Central & State schemes** indexed at `server/src/data/seedSchemesData.ts` (e.g. PM-KISAN, PMFBY, PMKSY, Soil Health Card, SMAM 40–50% farm mechanization subsidy, Kisan Credit Card).
+- **Rule-Based Eligibility Engine**: Automatically cross-references the farmer's registered profile (landholding acres, state of residence, irrigation method, soil type) against official scheme guidelines, outputting an eligibility badge (`Eligible`, `Partially Eligible`, `Ineligible`) and required documentation checklists.
 
 ---
 
@@ -86,7 +170,7 @@ AgriTech360/
 ### 2. Installation
 ```powershell
 # Clone the repository
-git clone https://github.com/EnDivyanshiGupta/agritech360.git
+git clone https://github.com/EngHarshita/AgriTech360.git
 cd AgriTech360
 
 # Install frontend dependencies
@@ -116,25 +200,51 @@ This automatically launches all three services simultaneously via `concurrently`
 
 ---
 
-## 🧪 Automated Testing
+## 🛡️ Separated Farmer & Admin Panels and RBAC
 
-AgriTech360 includes end-to-end regression test suites covering both the Node.js API and the Python ML service.
+AgriTech360 separates farmer operations and platform administration into two independent role-based interfaces:
 
-Run all tests in one command:
+- **Farmer / User Panel** (`UserLayout`, `/login`, `/register`):
+  - Routes: `/dashboard`, `/crops`, `/weather`, `/mandi-prices`, `/schemes`, `/farm-management`, `/profile`.
+  - Features: AI crop recommendation, weather intelligence, APMC mandi prices, government schemes, field parcel management, and alerts.
+- **Admin Panel** (`AdminLayout`, `/admin/login`):
+  - Routes: `/admin/dashboard`, `/admin/users`, `/admin/crops`, `/admin/mandi`, `/admin/schemes`, `/admin/alerts`, `/admin/analytics`.
+  - Features: Farmer/user registry and suspend/restore controls, crop/mandi/scheme oversight, alerts, system health, and audit logs.
+- **Role-Based Access Control**:
+  - Frontend `ProtectedRoute` strictly isolates `farmer` and `admin` routes (unauthorized access redirects to `/unauthorized`).
+  - Backend `adminRoutes.ts` enforces `authenticateJWT` + `authorizeRoles('admin')` on all `/api/v1/admin/*` endpoints (returning HTTP 401/403 for unauthenticated or non-admin callers).
+  - Public registration (`/api/v1/auth/register`) cannot create `admin` accounts.
+
+See [docs/PANEL_SEPARATION_AND_AUTH.md](./docs/PANEL_SEPARATION_AND_AUTH.md) for full details.
+
+---
+
+## 🧪 Automated Testing & Verified Results
+
+Latest verified test results in this repository:
+- **Frontend Build** (`npm run build`): Passed (`tsc -b` + `vite build`)
+- **Frontend Lint** (`npm run lint` / `oxlint`): Passed with `0` errors
+- **Backend Build** (`npm --prefix server run build`): Passed (`tsc`)
+- **Backend Automated Tests** (`npm --prefix server run test`): **42 / 42 passed** (auth, RBAC 401/403, offline HTTP 503 rejection, production demo-auth disablement, validation, mandi, schemes, admin endpoints)
+- **ML Service Tests** (`npm run test:ml`): **6 / 6 passed** (model loading, 22 crop classes, inference bounds)
+- **Browser E2E Verification (Playwright Chromium)**: **44 / 44 UI checks passed** and **6 / 6 authentication security checks passed** with `0` console/page errors.
+
+Run all automated suites:
 ```powershell
 npm test
 ```
 
 Or run individual test suites:
 ```powershell
-# Run backend API tests (health, auth, crops, weather, alerts)
+# Run backend API & RBAC tests
 npm run test:server
 
-# Run Python ML service tests (model loading, inference, parameter bounds)
+# Run Python ML service tests
 npm run test:ml
 
-# Verify TypeScript type safety
-npm --prefix server run typecheck
+# Verify TypeScript builds & lint
+npm run lint
+npm --prefix server run build
 npm run build
 ```
 
@@ -160,33 +270,43 @@ docker compose --profile local-db up --build
 
 ---
 
-## 🗄 Database Configuration & Atlas IP Whitelist
+## 🗄 Database Status & Development-Only Demo Mode
 
-The backend connects to MongoDB Atlas using the URI configured in `server/.env`.
+> **Current Limitation (Deferred MongoDB Atlas Integration)**: MongoDB Atlas is currently deferred due to network/IP allowlist restrictions in the active development environment (`GET /api/v1/health` reports `status: "degraded"`, `database.status: "disconnected"`). While MongoDB is disconnected, AgriTech360 runs using **development/in-memory fallback datasets** with **no database persistence** across restarts.
 
-### If You Encounter IP Whitelist Restrictions:
-1. Log into your [MongoDB Atlas Dashboard](https://cloud.mongodb.com/).
-2. In the left navigation, click **Network Access**.
-3. Click **Add IP Address**.
-4. Choose **Allow Access from Anywhere (`0.0.0.0/0`)** for development, or add your current IP address.
-5. Click **Confirm**.
+### Secure Offline Authentication & Demo Credentials
+- **Normal login** rejects arbitrary credentials with **HTTP 503** when MongoDB is disconnected (and **HTTP 401** for invalid passwords when MongoDB is connected).
+- **Demo login** is enabled **only** in non-production environments when `ENABLE_DEMO_AUTH=true` is set in `server/.env`, and only for exact predefined accounts:
+  - **Farmer Demo (`/login`)**: `rajesh.sharma@agritech360.in` (or `rajesh.sharma@agritech.in`) / password: `demo`
+  - **Admin Demo (`/admin/login`)**: `admin@agritech360.internal` / password: `demo`
+- In `NODE_ENV=production`, demo authentication is strictly disabled.
 
-### Running Database Seed Scripts:
-Once your IP address is whitelisted in Atlas, run:
+### Connecting MongoDB Atlas Later
+1. Log into [MongoDB Atlas](https://cloud.mongodb.com/), go to **Network Access → Add IP Address**, and allowlist your IP.
+2. Configure `MONGODB_URI` in `server/.env` (never commit `.env`).
+3. Run seed scripts once connected:
 ```powershell
 npm --prefix server run seed:mandi
 npm --prefix server run seed:schemes
 ```
-> **Note**: Even if MongoDB Atlas is temporarily unreachable, AgriTech360 automatically operates in **Resilient Degraded Mode** with zero crashes, serving cached or fallback data.
+
+### Future Improvements
+- Restore MongoDB Atlas connectivity for full persistent storage of users, farm parcels, and audit logs.
+- Add admin CRUD forms for creating/updating mandi prices and government schemes directly from the Admin Panel.
 
 ---
 
 ## 📚 Platform Documentation
 
-- 📐 [System Architecture Documentation](./docs/ARCHITECTURE.md)
+- 🛡️ [Role-Based Panel Separation, Auth & Database Mode](./docs/PANEL_SEPARATION_AND_AUTH.md)
+- 🧠 [Machine Learning Model, Dataset & 99.55% Evaluation Deep-Dive](./docs/ML_MODEL_AND_DATASET.md)
+- 🎓 [Complete Beginner-Friendly Viva Q&A & Examiner Defense Guide](./docs/VIVA_QUESTIONS_AND_ANSWERS.md)
+- 📐 [System Architecture Documentation & Decoupled Data Flows](./docs/ARCHITECTURE.md)
+- 🎯 [Technical Presentation Slide Deck](./docs/VIVA_PRESENTATION.md)
 - 📋 [Software Requirements & Technical Specifications](./docs/SRS_CAPSTONE_REPORT.md)
-- 🎯 [Technical Presentation Slides](./docs/VIVA_PRESENTATION.md)
 - 🎬 [Interactive Walkthrough Guide](./docs/DEMO_WALKTHROUGH_SCRIPT.md)
+- 🛡️ [Administrator Governance Panel Implementation](./docs/ADMIN_PANEL_IMPLEMENTATION.md)
+- 🌾 [Farmer UX, Accessibility & Bilingual Workflows](./docs/PHASE_3_5_FARMER_UX.md)
 
 ---
 

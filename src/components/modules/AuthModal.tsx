@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Shield, Sprout, User, ShieldCheck } from 'lucide-react';
+import { X, Shield, Sprout, User } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Button } from '../common/Button';
-import { mockCurrentUser, mockCurrentAdmin } from '../../data/mockData';
+import { mockCurrentUser } from '../../data/mockData';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -51,23 +51,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const handleDemoLogin = async (role: 'farmer' | 'admin' = 'farmer') => {
+  const handleDemoLogin = async () => {
     setLoading(true);
     try {
-      const demoEmail = role === 'admin' ? mockCurrentAdmin.email : mockCurrentUser.email;
-      await login(demoEmail, 'demo');
-      showToast(
-        role === 'admin'
-          ? 'Signed in as Devraj Chauhan (Admin Control Panel)'
-          : 'Signed in as Rajesh Sharma (Farmer Panel)',
-        'success'
-      );
+      await login(mockCurrentUser.email, 'demo');
+      showToast('Signed in as Rajesh Sharma (Farmer Panel)', 'success');
       onClose();
-      if (role === 'admin') {
-        navigate('/admin/dashboard');
-      } else {
-        navigate('/farmer/dashboard');
-      }
+      navigate('/dashboard');
     } catch (err: any) {
       showToast(err?.message || 'Demo sign-in failed. Please verify credentials.', 'error');
     } finally {
@@ -114,7 +104,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       });
       showToast('Farmer profile created successfully! Welcome to AgriTech360.', 'success');
       onClose();
-      navigate('/farmer/dashboard');
+      navigate('/dashboard');
     } catch (err: any) {
       showToast(err?.message || 'Registration failed. Please fill all required fields and try again.', 'error');
     } finally {
@@ -182,35 +172,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
         <div className="p-6 overflow-y-auto">
           {/* 1-Click Demo Buttons for Both Panels */}
-          <div className="mb-5 p-3.5 rounded-xl bg-gradient-to-br from-[#0B6B53]/[0.08] via-slate-50 to-rose-50 border border-slate-200/90 space-y-2.5">
+          <div className="mb-5 p-3.5 rounded-xl bg-[#F0F9F6] border border-emerald-200/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">
-                ⚡ 1-Click Interactive Demo
+                ⚡ 1-Click Farmer Demo
               </span>
               <span className="text-[10px] font-bold text-[#0B6B53]">Instant Sign In</span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="primary"
-                size="sm"
-                isLoading={loading}
-                onClick={() => handleDemoLogin('farmer')}
-                leftIcon={<User className="w-3.5 h-3.5" />}
-                className="w-full text-[11px]"
-              >
-                Farmer Demo
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                isLoading={loading}
-                onClick={() => handleDemoLogin('admin')}
-                leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-rose-600" />}
-                className="w-full text-[11px] border-rose-300 text-rose-700 hover:bg-rose-50"
-              >
-                Admin Demo
-              </Button>
-            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={loading}
+              onClick={handleDemoLogin}
+              leftIcon={<User className="w-3.5 h-3.5" />}
+              className="w-full text-[11px]"
+            >
+              Farmer Demo
+            </Button>
           </div>
 
           {mode === 'login' ? (
@@ -224,7 +202,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   type="text"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="e.g. kisan@agritech360.in or admin@agritech360.internal"
+                  placeholder="e.g. kisan@agritech360.in"
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-black/[0.08] text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-[#0B6B53]/20 focus:border-[#0B6B53] outline-none bg-white shadow-2xs transition-all"
                 />

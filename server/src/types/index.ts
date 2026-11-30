@@ -29,6 +29,9 @@ export interface IEnvConfig {
     url: string;
     timeoutMs: number;
   };
+  auth: {
+    enableDemoAuth: boolean;
+  };
 }
 
 /**

@@ -22,10 +22,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  */
 const hasRealToken = (): boolean => {
   const token = localStorage.getItem(env.authTokenKey);
-  if (!token || token === 'undefined' || token === 'null' || token.startsWith('mock-')) {
-    if (token?.startsWith('mock-')) {
-      localStorage.removeItem(env.authTokenKey);
-    }
+  if (!token || token === 'undefined' || token === 'null') {
     return false;
   }
   return true;
@@ -108,8 +105,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   const login = async (email: string, pass: string): Promise<boolean> => {
+    sessionStorage.removeItem('agritech_just_logged_out');
     if (isMockAuthAllowed() && env.useMockData) {
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 200));
       const isAdminLogin = email.toLowerCase().includes('admin') || email === mockCurrentAdmin.email;
       const baseMock = isAdminLogin ? mockCurrentAdmin : mockCurrentUser;
       const updatedUser: User = {
@@ -118,13 +116,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       setUser(updatedUser);
       setIsAuthenticated(true);
-      // Store under the mock-only key — never touches the real authTokenKey.
+      localStorage.setItem(env.authTokenKey, `demo-session-token-${isAdminLogin ? 'admin' : 'farmer'}`);
       localStorage.setItem(env.mockTokenKey, 'mock-session-active');
       localStorage.setItem(env.userStorageKey, JSON.stringify(updatedUser));
       return true;
     }
 
-    // Live API Login
+    // Live API Login — never silently fall back to mock users on 401/503 errors
     const res = await apiClient.post<{ token: string; user?: unknown; data?: unknown }>('/auth/login', {
       email,
       password: pass,
@@ -226,6 +224,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    sessionStorage.setItem('agritech_just_logged_out', '1');
     setIsAuthenticated(false);
     setUser(null);
     localStorage.removeItem(env.authTokenKey);

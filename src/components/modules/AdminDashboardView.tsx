@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   ShieldAlert,
   Users,
@@ -16,8 +15,7 @@ import {
   Ban,
   UserCheck,
   Shield,
-  FileCheck,
-  Sprout
+  FileCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -42,7 +40,6 @@ type AdminTab = 'overview' | 'users' | 'moderation' | 'health' | 'logs';
 export const AdminDashboardView: React.FC = () => {
   const { user: currentAdmin, logout } = useAuth();
   const { showToast } = useToast();
-  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -219,15 +216,6 @@ export const AdminDashboardView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate('/farmer/dashboard')}
-            leftIcon={<Sprout className="w-3.5 h-3.5" />}
-          >
-            Open Farmer Panel
-          </Button>
-
           <Button
             variant="outline"
             size="sm"
@@ -462,33 +450,6 @@ export const AdminDashboardView: React.FC = () => {
                 </Card>
               </div>
 
-              {/* Connected Farmer Operations Hub Banner */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white border border-emerald-200 shadow-soft flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-[#0B6B53] flex items-center justify-center text-white shadow-soft shrink-0">
-                    <Sprout className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                      Connected Farmer Operations & Advisory Hub
-                      <Badge variant="success" size="sm">LIVE CONNECTED</Badge>
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Open the Farmer Panel to run AI crop diagnostics, monitor live weather radar, and track APMC mandi rates directly.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => navigate('/farmer/dashboard')}
-                  leftIcon={<Sprout className="w-4 h-4" />}
-                  className="shrink-0"
-                >
-                  Launch Farmer Panel
-                </Button>
-              </div>
-
               {/* Quick Actions Bar */}
               <div className="p-6 rounded-2xl bg-gradient-to-r from-[#0D2B23] via-[#09221C] to-[#061813] text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
@@ -680,17 +641,6 @@ export const AdminDashboardView: React.FC = () => {
                           {/* Actions */}
                           <td className="p-4 pr-6 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              {u.role === 'farmer' && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => navigate('/farmer/dashboard')}
-                                  className="text-[11px] text-[#0B6B53] hover:bg-[#0B6B53]/10 !py-1 !px-2"
-                                  leftIcon={<Sprout className="w-3 h-3" />}
-                                >
-                                  Farmer View
-                                </Button>
-                              )}
                               {isSelf ? (
                                 <span className="text-[11px] text-slate-400 italic font-medium px-2 py-1 bg-slate-100 rounded-md">
                                   Current Session
@@ -768,18 +718,7 @@ export const AdminDashboardView: React.FC = () => {
               subtitle="System-wide audit of farmer land holdings and crop cultivation status"
               icon={<Layers className="w-5 h-5 text-[#0B6B53]" />}
               action={
-                <div className="flex items-center gap-2">
-                  <Badge variant="primary" size="sm">{parcels.length} Parcels Audited</Badge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate('/farmer/dashboard')}
-                    className="text-xs text-[#0B6B53] border-[#0B6B53]/30 hover:bg-[#0B6B53]/10"
-                    leftIcon={<Sprout className="w-3.5 h-3.5" />}
-                  >
-                    Open Farmer View
-                  </Button>
-                </div>
+                <Badge variant="primary" size="sm">{parcels.length} Parcels Audited</Badge>
               }
             />
             <CardContent className="p-0 pt-4">

@@ -8,7 +8,7 @@ export const NotFoundPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const homeUrl = user?.role === 'buyer' ? '/client/dashboard' : '/farmer/dashboard';
+  const homeUrl = user?.role === 'admin' ? '/admin/dashboard' : '/dashboard';
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">

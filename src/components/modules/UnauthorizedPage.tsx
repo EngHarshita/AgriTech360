@@ -13,12 +13,10 @@ export const UnauthorizedPage: React.FC = () => {
   const requiredRole = state.requiredRole || 'authorized';
   const currentRole = state.currentRole || user?.role || 'user';
 
-  const userDashboardUrl = currentRole === 'buyer'
-    ? '/client/dashboard'
-    : currentRole === 'admin'
-      ? '/admin/dashboard'
-      : '/farmer/dashboard';
-  const roleLabel = currentRole === 'buyer' ? 'Client' : currentRole === 'admin' ? 'Admin' : 'Farmer';
+  const userDashboardUrl = currentRole === 'admin'
+    ? '/admin/dashboard'
+    : '/dashboard';
+  const roleLabel = currentRole === 'admin' ? 'Admin' : 'Farmer';
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">

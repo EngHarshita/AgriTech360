@@ -30,7 +30,7 @@ export const RegisterPage: React.FC = () => {
   // If already authenticated, redirect
   useEffect(() => {
     if (isAuthenticated && user) {
-      const destination = user.role === 'admin' ? '/admin/dashboard' : '/farmer/dashboard';
+      const destination = user.role === 'admin' ? '/admin/dashboard' : '/dashboard';
       navigate(destination, { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
@@ -61,7 +61,7 @@ export const RegisterPage: React.FC = () => {
         },
       });
       showToast('Farmer profile registered successfully! Welcome to AgriTech360.', 'success');
-      navigate('/farmer/dashboard');
+      navigate('/dashboard');
     } catch (err: any) {
       const msg = err?.message || 'Registration failed. Please verify all required fields.';
       setError(msg);
